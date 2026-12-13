@@ -189,6 +189,8 @@ dialog::backdrop{background:rgba(3,6,20,.7)}
 .wrap{transition:none}
 claude-share{display:inline-flex}
 .steps{margin:12px 0 4px;padding-left:0;list-style:none;display:grid;gap:14px}.qr{background:#fff;border-radius:16px;padding:10px;width:min(300px,70vw);margin:4px auto}.qr svg{display:block;width:100%;height:auto}
+#view{touch-action:pan-y}body.swiping{user-select:none;cursor:grabbing}
+.pdots{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:8px;z-index:5;padding:6px 10px;border-radius:99px;background:rgba(13,21,48,.75)}.pdots[hidden]{display:none}.pdots a{width:9px;height:9px;border-radius:50%;background:#3a4a7a}.pdots a.on{background:var(--gold);width:22px;border-radius:9px}
 </style>
 </head>
 <body>
@@ -201,6 +203,7 @@ claude-share{display:inline-flex}
   <button class="pill" id="parentBtn">부모 모드</button>
  </header>
  <div class="banner" id="banner"></div>
+ <div class="pdots" id="pdots" hidden></div>
  <main id="view"><p class="mute">불러오는 중…</p></main>
  <p class="foot"><span id="foot"></span> <button id="devBtn" data-act="device"></button></p>
 </div>
@@ -531,10 +534,12 @@ V.setup=()=>{
   <div class="acts"><button class="btn">연결하기</button></div>
  </form></div>`;
 };
+const PAGES=()=>['home','calendar',...kids().map(k=>'study-'+k.id),'stars'];
 const route=()=>{if(!getConn())return 'setup';const r=location.hash.slice(1);return V[r]&&r!=='setup'?r:'home'};
 function render(){
  const r=route();
  $('view').innerHTML=V[r]();
+ {const ps=PAGES(),i=ps.indexOf(r),d=$('pdots');d.hidden=i<0;if(i>=0)d.innerHTML=ps.map((p,j)=>`<a href="#${p}" class="${j===i?'on':''}" aria-label="${j+1}번째 화면"></a>`).join('')}
  $('homeBtn').hidden=r==='home'||r==='setup';
  const fam=set().familyName||'우리 가족';$('brand').textContent=fam;document.title=fam+' 보드';
  $('parentBtn').hidden=r==='setup';
@@ -546,6 +551,40 @@ function render(){
  $('banner').innerHTML=dev?'':`<b>이 기기는 누가 쓰나요?</b>${DEVS().map(d=>`<button class="pill" data-act="dev" data-v="${d[0]}">${d[1]}</button>`).join('')}`;
 }
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+
+/* ============ swipe: 홈 → 가족 달력 → 아이별 학습 → 별 쓰기 ============ */
+function pageGo(step){
+ const ps=PAGES(),i=ps.indexOf(route()),j=i+step;const v=$('view');
+ if(i<0||j<0||j>=ps.length){v.style.transition='transform .25s';v.style.transform='';return false}
+ v.style.transition='transform .18s ease-in,opacity .18s';v.style.transform=`translateX(${step>0?-60:60}px)`;v.style.opacity='0';
+ setTimeout(()=>{location.hash=ps[j];v.style.transition='none';v.style.transform=`translateX(${step>0?60:-60}px)`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{v.style.transition='transform .22s ease-out,opacity .22s';v.style.transform='';v.style.opacity=''}))},170);
+ return true;
+}
+{
+ let st=null,swiped=false;const v=()=>$('view');
+ const skip=t=>t.closest('input,textarea,select,dialog,[contenteditable],.night');
+ document.addEventListener('pointerdown',e=>{
+  if(dlg.open||e.button!==0||skip(e.target)||!PAGES().includes(route()))return;
+  st={x:e.clientX,y:e.clientY,id:e.pointerId,on:false,mouse:e.pointerType==='mouse'};
+  if(st.mouse)e.preventDefault();
+ });
+ document.addEventListener('pointermove',e=>{
+  if(!st||e.pointerId!==st.id)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;
+  if(!st.on){if(Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)){st=null;return}if(Math.abs(dx)>14){st.on=true;document.body.classList.add('swiping')}else return}
+  const ps=PAGES(),i=ps.indexOf(route()),edge=(dx>0&&i===0)||(dx<0&&i===ps.length-1);
+  v().style.transition='none';v().style.transform=`translateX(${dx*(edge?.15:.45)}px)`;
+ });
+ const end=e=>{
+  if(!st||e.pointerId!==st.id)return;const s=st;st=null;document.body.classList.remove('swiping');if(!s.on)return;
+  swiped=true;setTimeout(()=>swiped=false,350);
+  const dx=e.clientX-s.x;
+  if(e.type==='pointerup'&&Math.abs(dx)>70){pageGo(dx<0?1:-1)}else{v().style.transition='transform .25s';v().style.transform=''}
+ };
+ document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+ document.addEventListener('click',e=>{if(swiped){e.preventDefault();e.stopPropagation();swiped=false}},true);
+ document.addEventListener('keydown',e=>{if(dlg.open||skip(e.target)||!PAGES().includes(route()))return;if(e.key==='ArrowRight')pageGo(1);else if(e.key==='ArrowLeft')pageGo(-1)});
+}
 let lastDay=today();
 setInterval(()=>{if(today()!==lastDay){lastDay=today();render();return}const c=$('clk');if(c)c.textContent=clockText(new Date())},15000);
 
