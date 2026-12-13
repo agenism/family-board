@@ -1,5 +1,5 @@
 // 앱 화면만 저장해 두고(오프라인에서도 열리게), 가족 데이터는 저장하지 않아요.
-const CACHE = 'family-board-v1';
+const CACHE = 'family-board-v2';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

@@ -188,6 +188,7 @@ dialog::backdrop{background:rgba(3,6,20,.7)}
 .night small{display:block;margin-top:28px;font-size:14px}
 .wrap{transition:none}
 claude-share{display:inline-flex}
+.steps{margin:12px 0 4px;padding-left:0;list-style:none;display:grid;gap:14px}.qr{background:#fff;border-radius:16px;padding:10px;width:min(300px,70vw);margin:4px auto}.qr svg{display:block;width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -489,7 +490,7 @@ V.mail=()=>{
 };
 
 function deviceHtml(){
- return `<h2 class="sec">이 기기 <button class="pill" data-act="share">다른 기기 연결 코드</button><button class="pill" data-act="disconnect">연결 끊기</button><button class="pill" data-act="device">${dev?esc((DEVS().find(d=>d[0]===dev)||[,''])[1]):'정하기'}</button></h2>
+ return `<h2 class="sec">이 기기 <button class="pill" data-act="share">📱 가족 폰 연결 (QR)</button><button class="pill" data-act="disconnect">연결 끊기</button><button class="pill" data-act="device">${dev?esc((DEVS().find(d=>d[0]===dev)||[,''])[1]):'정하기'}</button></h2>
  <ul class="list">${isTab()?`<li><span>화면 켜짐 유지: <b>${wakeState==='on'?'켜져 있어요':wakeState==='blocked'?'이 화면에서는 막혀 있어요 (태블릿 설정에서 화면 꺼짐 시간을 늘려 주세요)':'화면을 한 번 누르면 켜져요'}</b></span></li>
  <li><span>밤 모드 (22:00~06:30, 1분 동안 안 만지면 어둡게): <b>${lsGet('wib-night')==='off'?'꺼짐':'켜짐'}</b></span><button class="pill" data-act="night-toggle">${lsGet('wib-night')==='off'?'켜기':'끄기'}</button></li>
  <li><span class="only">3분 동안 안 만지면 홈으로 돌아가고, 5분이 지나면 부모 모드가 꺼져요. 화면이 타지 않게 10분마다 몇 픽셀씩 움직여요.</span></li>`
@@ -512,16 +513,21 @@ V.settings=()=>{
 };
 
 /* ============ render ============ */
+const tokUrl=()=>'https://github.com/settings/personal-access-tokens/new?'+new URLSearchParams({name:'가족보드',description:'우리 가족 보드: '+(CFG.repo||'family-board-data')+' 읽고 쓰기',target_name:CFG.owner||'',expires_in:'none',contents:'write'});
+const joinLink=c=>location.origin+location.pathname+'#join='+encodeURIComponent(enc(JSON.stringify(c)));
 V.setup=()=>{
- const c=getConn()||{};
- return `<div style="max-width:620px;margin:4vh auto 0"><h1 style="font-size:clamp(32px,5vw,46px);margin-bottom:10px">이 기기를 가족 보드에 연결해요</h1>
- <p class="mute">가족 데이터는 비공개 GitHub 저장소에 있어요. 처음 한 번만 연결하면 돼요.</p>
- <form class="card dl" id="setupF" style="padding:20px">
-  <label class="f">연결 코드가 있으면 붙여넣기 (다른 기기의 부모 설정에서 복사)<textarea id="sc" rows="2" style="min-height:64px" placeholder="FB1:..."></textarea></label>
-  <p class="mute" style="margin:0;font-size:14px">또는 직접 입력:</p>
-  <div class="two"><label class="f">GitHub 사용자 이름<input id="so" value="${esc(c.owner||CFG.owner||'')}" autocomplete="off" autocapitalize="off"></label><label class="f">데이터 저장소<input id="sr" value="${esc(c.repo||CFG.repo||'family-board-data')}" autocomplete="off" autocapitalize="off"></label></div>
-  <label class="f">토큰 (github_pat_로 시작)<input id="st" type="password" autocomplete="off"></label>
+ const c=getConn()||{};const repo=esc(CFG.repo||'family-board-data');
+ return `<div style="max-width:640px;margin:3vh auto 0"><h1 style="font-size:clamp(30px,5vw,44px);margin-bottom:8px">가족 보드 연결하기</h1>
+ <div class="card" style="padding:18px 20px;margin-bottom:14px"><b style="font-size:19px">📱 가족 폰이에요</b>
+  <p class="mute" style="margin:6px 0 0">거실 태블릿에서 <b>부모 설정 → 가족 폰 연결</b>을 누르고, 나오는 QR을 폰 카메라로 찍으면 끝이에요. 카톡으로 받은 링크를 눌러도 돼요.</p></div>
+ <form class="card dl" id="setupF" style="padding:20px"><b style="font-size:19px">🏠 처음 설정이에요 (부모님이 딱 한 번)</b>
+  <ol class="steps"><li><a class="btn" id="tokA" href="${esc(tokUrl())}" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">① 열쇠 만들기 (GitHub 열림)</a>
+   <div class="mute" style="font-size:14px;margin-top:6px">열린 화면에서 <b>Repository access → Only select repositories → ${repo}</b> 하나만 고르고, 맨 아래 초록 버튼 <b>Generate token</b>을 누른 뒤 나온 열쇠를 복사하세요. 나머지 칸은 다 채워져 있어요.</div></li>
+  <li><label class="f">② 복사한 열쇠 붙여넣기<input id="st" type="password" autocomplete="off" placeholder="github_pat_로 시작해요"></label></li></ol>
   <div class="out" id="so2"></div>
+  <details style="margin-top:6px"><summary class="mute" style="font-size:14px;cursor:pointer">고급: 직접 입력 / 연결 코드</summary>
+   <div class="two" style="margin-top:8px"><label class="f">GitHub 사용자 이름<input id="so" value="${esc(c.owner||CFG.owner||'')}" autocomplete="off" autocapitalize="off"></label><label class="f">데이터 저장소<input id="sr" value="${esc(c.repo||CFG.repo||'family-board-data')}" autocomplete="off" autocapitalize="off"></label></div>
+   <label class="f">연결 코드<textarea id="sc" rows="2" style="min-height:56px" placeholder="FB1:..."></textarea></label></details>
   <div class="acts"><button class="btn">연결하기</button></div>
  </form></div>`;
 };
@@ -707,7 +713,12 @@ document.addEventListener('click',e=>{
  const a=el.dataset.act,id=el.dataset.id;
  if(a==='dev'){setDev(el.dataset.v);return}
  if(a==='device'){deviceDlg();return}
- if(a==='share'){const c=getConn();if(!c)return;const code='FB1:'+enc(JSON.stringify(c));open(`<div class="dl"><h3>다른 기기 연결 코드</h3><p style="margin:0">이 코드를 다른 기기의 처음 화면에 붙여넣으면 바로 연결돼요. 코드 안에 저장소 열쇠(토큰)가 들어 있으니 가족에게만 보내고, 보낸 뒤에는 대화에서 지워 주세요.</p><textarea class="f" readonly style="width:100%;min-height:90px;border-radius:12px;background:#0f1836;color:var(--ink);border:1.5px solid var(--line);padding:10px;font-size:14px" id="cc">${esc(code)}</textarea><div class="acts"><button class="ghost" data-close>닫기</button><button class="btn" id="ccb">복사</button></div></div>`,()=>$('ccb').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('복사했어요')}catch(e){$('cc').select();toast('복사가 막혀 있어요. 길게 눌러 복사해 주세요')}});return}
+ if(a==='share'){const c=getConn();if(!c)return;const link=joinLink(c);
+  const show=()=>{let svg='';try{const q=qrcode(0,'M');q.addData(link);q.make();svg=q.createSvgTag({cellSize:6,margin:3,scalable:true})}catch(e){}
+   open(`<div class="dl"><h3>가족 폰 연결</h3><p style="margin:0">폰 기본 카메라로 아래 QR을 찍고, 뜨는 링크를 누르면 바로 연결돼요.</p><div class="qr">${svg}</div><p class="mute" style="margin:0;font-size:14px">멀리 있는 가족에게는 링크를 보내 주세요. 링크 안에 열쇠가 들어 있으니 가족에게만 보내고, 연결한 뒤에는 대화에서 지워 주세요.</p><div class="acts"><button class="ghost" data-close>닫기</button><button class="ghost" id="ccb">링크 복사</button>${navigator.share?'<button class="btn" id="csb">링크 보내기</button>':''}</div></div>`,()=>{
+    $('ccb').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('복사했어요')}catch(e){prompt('길게 눌러 복사해 주세요',link)}};
+    if($('csb'))$('csb').onclick=()=>navigator.share({title:'우리 가족 보드',text:'눌러서 가족 보드에 연결해요',url:link}).catch(()=>{})})};
+  if(window.qrcode)show();else{const sc=document.createElement('script');sc.src='qrcode.js';sc.onload=show;sc.onerror=show;document.head.appendChild(sc)}return}
  if(a==='disconnect'){open(`<div class="dl"><h3>이 기기 연결 끊기</h3><p style="margin:0">이 기기에서만 연결이 끊겨요. 가족 데이터는 그대로예요.</p><div class="acts"><button class="ghost" data-close>취소</button><button class="btn" id="dy">끊기</button></div></div>`,()=>$('dy').onclick=()=>{lsSet('fb-conn',null);lsSet('fb-cache',null);location.hash='';location.reload()});return}
  if(a==='night-toggle'){lsSet('wib-night',lsGet('wib-night')==='off'?null:'off');render();return}
  if(!store){toast('아직 불러오는 중이에요');return}
@@ -777,18 +788,23 @@ function tick(){
 setInterval(tick,30e3);
 setInterval(()=>{if(isTab())document.querySelector('.wrap').style.transform=`translate(${Math.round(Math.random()*4)}px,${Math.round(Math.random()*4)}px)`},10*60e3);
 
+document.addEventListener('input',e=>{if(e.target.id==='st'&&/^(github_pat_|ghp_)\w{20,}$/.test(e.target.value.trim()))$('setupF').requestSubmit()});
 document.addEventListener('submit',async e=>{
  if(e.target.id!=='setupF')return;e.preventDefault();
  const out=$('so2');let cn;
  const code=val('sc');
  try{
-  if(code){cn=JSON.parse(dec(code.replace(/^FB1:/,'').trim()))}else cn={owner:val('so'),repo:val('sr'),token:val('st')};
-  if(!cn.owner||!cn.repo||!cn.token)throw'세 칸을 모두 채우거나 연결 코드를 붙여넣어 주세요.';
+  if(code){const m=code.match(/join=([^\s&]+)/);cn=JSON.parse(dec(m?decodeURIComponent(m[1]):code.replace(/^FB1:/,'').trim()))}else cn={owner:val('so')||CFG.owner,repo:val('sr')||CFG.repo||'family-board-data',token:val('st').trim()};
+  if(!cn.owner||!cn.repo||!cn.token)throw'열쇠를 붙여넣어 주세요.';
   out.textContent='연결하는 중이에요…';await testConn(cn);
   lsSet('fb-conn',JSON.stringify({owner:cn.owner,repo:cn.repo,token:cn.token}));location.hash='';location.reload();
  }catch(err){out.textContent=typeof err==='string'?err:'연결 코드가 올바르지 않아요.'}
 });
 /* ============ boot ============ */
+if(location.hash.startsWith('#join=')){
+ const raw=location.hash.slice(6);history.replaceState(null,'',location.pathname);
+ try{const cn=JSON.parse(dec(decodeURIComponent(raw)));if(cn.owner&&cn.repo&&cn.token){lsSet('fb-conn',JSON.stringify({owner:cn.owner,repo:cn.repo,token:cn.token}));setTimeout(()=>toast('가족 보드에 연결됐어요! 이 기기가 누구 것인지 골라 주세요'),300)}}catch(e){setTimeout(()=>toast('연결 링크가 올바르지 않아요'),300)}
+}
 render();
 {const cn=getConn();if(cn){store=ghStore(cn);store.start();if(parentMode)setTimeout(tidy,8000)}}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
